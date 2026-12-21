@@ -57,7 +57,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -70,5 +70,17 @@ jobs:
       - name: Sanity check mjml
         run: node -p "require('mjml/package.json').version"
 
-      - name: Run tests (Pest)
-        run: ./vendor/bin/pest -v
+      - name: Exercise the standalone PHPUnit API
+        run: vendor/bin/phpunit --no-coverage tests/MailSuiteTest.php
+
+      - name: Run the full Pest suite and Artisan integration tests
+        run: vendor/bin/pest --no-coverage --log-junit build/laramjml.xml
+
+      - name: Publish JUnit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mail-php${{ matrix.php }}-laravel${{ strategy.job-index }}
+          path: build/laramjml.xml
+          if-no-files-found: warn
+          retention-days: 7
