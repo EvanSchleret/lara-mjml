@@ -2,13 +2,13 @@
 
 namespace EvanSchleret\LaraMjml\Commands;
 
+use EvanSchleret\LaraMjml\Support\CommandViewFactory;
 use EvanSchleret\LaraMjml\Validation\MjmlTemplateValidationIssue;
 use EvanSchleret\LaraMjml\Validation\MjmlTemplateValidationResult;
 use EvanSchleret\LaraMjml\Validation\MjmlTemplateValidator;
 use FilesystemIterator;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
-use Illuminate\Support\Facades\View;
 use JsonException;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -109,7 +109,9 @@ class ValidateMjmlCommand extends Command
             return is_string($contents) ? $contents : null;
         }
 
-        return View::getEngineResolver()->resolve('blade')->get($filePath, $data);
+        unset($data['__env']);
+
+        return CommandViewFactory::forBlade()->file($filePath, $data)->render();
     }
 
     private function renderResults(array $results, string $format): int

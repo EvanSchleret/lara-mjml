@@ -3,11 +3,12 @@
 namespace EvanSchleret\LaraMjml\Commands;
 
 use Closure;
+use EvanSchleret\LaraMjml\Support\CommandViewFactory;
 use EvanSchleret\LaraMjml\Views\Engines\MJMLEngine;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Filesystem\Filesystem;
-use Illuminate\Support\Facades\View;
+use Illuminate\View\View;
 use JsonException;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
@@ -145,12 +146,7 @@ class MjmlPreviewCommand extends Command
 
     private function renderView(string $view, array $data): string
     {
-        $viewFactory = View::getFacadeRoot();
-
-        if ($viewFactory === null) {
-            throw new \RuntimeException('The Laravel view factory is not available.');
-        }
-
+        $viewFactory = CommandViewFactory::forBlade();
         $viewPath = $viewFactory->getFinder()->find($view);
         $events = function_exists('app') && app()->bound('events') ? app('events') : null;
         $engine = new MJMLEngine(
@@ -160,7 +156,9 @@ class MjmlPreviewCommand extends Command
             $events,
         );
 
-        return $engine->get($viewPath, $data);
+        unset($data['__env']);
+
+        return (new View($viewFactory, $engine, $view, $viewPath, $data))->render();
     }
 
     private function openInBrowser(string $path): bool
