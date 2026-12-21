@@ -2,6 +2,17 @@
 
 All notable changes to `lara-mjml` will be documented in this file.
 
+## Unreleased
+
+- Added optional local Plywick delivery/2 ZIP imports with generated Blade views, dry runs and conflict-aware updates.
+
+- Added Laravel mail scenario tests for PHPUnit, Pest and `laramjml:test`, including strict MJML view compilation, local HTML snapshots, MIME checks and GitHub, JSON and JUnit reports.
+
+- Added optional Artisan library commands for a signed template catalogue, previews, scoped theme overrides, translations, dependency installation, status, diffs and conflict-aware updates.
+- Added opt-in Mailable and Notification generation with HTML and plain text views. Existing installation and rendering commands remain available.
+
+- Fixed missing Blade view state in `laramjml:preview` and `laramjml:validate --render` for generated emails, inherited layouts and includes. Validation without `--render` still reads the source directly.
+
 ## v1.0.0 - 2026-03-25
 
 ### LaraMJML v1.0.0

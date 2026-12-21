@@ -1,0 +1,94 @@
+<?php
+
+use EvanSchleret\LaraMjml\Providers\LaraMjmlServiceProvider;
+use Illuminate\Support\Facades\File;
+use Orchestra\Testbench\TestCase;
+
+class PortableImportTest extends TestCase
+{
+    private string $root;
+
+    protected function getPackageProviders($app): array
+    {
+        return [LaraMjmlServiceProvider::class];
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (! class_exists(ZipArchive::class)) {
+            $this->markTestSkipped('Requires ext-zip');
+        }
+        $this->root = sys_get_temp_dir().'/plywick-'.bin2hex(random_bytes(8));
+        mkdir($this->root);
+        $this->beforeApplicationDestroyed(fn () => File::deleteDirectory($this->root));
+        $this->app->getNamespace();
+        $this->app->setBasePath($this->root);
+        $this->app['view']->getFinder()->prependLocation(resource_path('views'));
+    }
+
+    private function archive(array $plan, bool $extra = false, bool $corrupt = false): string
+    {
+        $file = $this->root.'/test.zip';
+        $zip = new ZipArchive;
+        $zip->open($file, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $raw = json_encode($plan, JSON_THROW_ON_ERROR);
+        $zip->addFromString('delivery.json', $raw);
+        $zip->addFromString('manifest.json', json_encode(['format' => 'plywick/1', 'id' => $plan['id'], 'sha256' => $corrupt ? 'bad' : hash('sha256', $raw)]));
+        if ($extra) {
+            $zip->addFromString('test.blade.php', 'untrusted');
+        }
+        $zip->close();
+
+        return $file;
+    }
+
+    public function test_rejects_unexpected_files_invalid_ids_and_bad_checksums(): void
+    {
+        foreach ([[['id' => 'sample'], true, false], [['id' => '../bad'], false, false], [['id' => 'sample'], false, true]] as $args) {
+            $this->artisan('laramjml:template:import', ['archive' => $this->archive(...$args)])->assertFailed();
+        }
+        $this->assertFileDoesNotExist(base_path('laramjml.lock'));
+    }
+
+    public function test_studio_delivery_with_optional_runtime(): void
+    {
+        $dir = getenv('PLYWICK_TEST_VECTORS');
+        if (! $dir) {
+            $this->markTestSkipped('Set PLYWICK_TEST_VECTORS for the Studio integration.');
+        }
+        require_once getenv('PLYWICK_TEST_RUNTIME').'/vendor/autoload.php';
+        $archive = $dir.'/alpine.zip';
+        $options = ['archive' => $archive];
+        $this->artisan('laramjml:template:import', $options + ['--dry-run' => true])->assertSuccessful();
+        $this->assertFileDoesNotExist(base_path('laramjml.lock'));
+        $this->artisan('laramjml:template:import', $options)->assertSuccessful();
+        $this->artisan('laramjml:template:import', $options)->expectsOutput('No changes.')->assertSuccessful();
+        $vectors = json_decode(File::get($dir.'/vectors.json'), true, 32, JSON_THROW_ON_ERROR);
+        foreach ($vectors['cases'] as $case) {
+            $data = ['input' => $case['data']];
+            $this->assertSame($case['plain'], trim(view('emails.plywick.alpine_express.plain', $data)->render()));
+            $html = view('emails.plywick.alpine_express', $data)->render();
+            foreach ($case['lines'] as $line) {
+                $this->assertStringContainsString(preg_replace('~ +~', ' ', e($line['text'])), $html);
+            }
+        }
+        if ($browser = getenv('PLYWICK_BROWSER_ZIP')) {
+            $this->artisan('laramjml:template:import', ['archive' => $browser, '--update' => true])->assertSuccessful();
+            $rendered = view('emails.plywick.alpine_express', $data)->render();
+            $this->assertStringContainsString('Alpine Local', $rendered);
+            $this->assertStringContainsString('font-size:22px', $rendered);
+        }
+        $plan = $vectors['plan'];
+        $plan['title'] = '@php literal {{ 4+4 }}';
+        $new = ['archive' => $this->archive($plan)];
+        $this->artisan('laramjml:template:import', $new)->assertFailed();
+        $this->artisan('laramjml:template:import', $new + ['--update' => true])->assertSuccessful();
+        $blade = resource_path('views/emails/plywick/alpine_express.mjml.blade.php');
+        $this->assertStringNotContainsString($plan['title'], File::get($blade));
+        $this->assertStringContainsString($plan['title'], view('emails.plywick.alpine_express', $data)->render());
+        File::put($blade, 'local');
+        $this->artisan('laramjml:template:import', $options + ['--update' => true])->assertFailed();
+        $this->assertSame('local', File::get($blade));
+    }
+}

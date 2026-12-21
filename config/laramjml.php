@@ -1,6 +1,17 @@
 <?php
 
 return [
+    'registry_file' => env('LARAMJML_REGISTRY_FILE'),
+    'theme' => env('LARAMJML_THEME', 'minimal'),
+    'brand' => [
+        'name' => env('APP_NAME'),
+        'primary' => env('LARAMJML_PRIMARY'),
+        'logo' => env('MAIL_LOGO_URL'),
+        'support_email' => env('MAIL_SUPPORT_ADDRESS'),
+        'address' => null,
+        'socials' => [],
+    ],
+
     /*
      * The path to the MJML binary
      *

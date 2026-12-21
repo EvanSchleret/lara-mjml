@@ -71,6 +71,63 @@ app/Mail/ExampleMail.php
 resources/views/emails/example.mjml.blade.php
 ```
 
+## Template library (development version)
+
+The [signed registry](https://github.com/EvanSchleret/lara-mjml-templates) offers 82 templates across 13 categories. Library commands require the development version, PHP Sodium and HTTPS access to GitHub or a local signed catalogue via `LARAMJML_REGISTRY_FILE`. Rendering installed emails is offline.
+
+```bash
+php artisan laramjml:templates --category=authentication --json
+php artisan laramjml:template:preview authentication/welcome --theme=soft --locale=fr
+php artisan laramjml:template:install authentication/welcome --theme=soft --mail --notification
+```
+
+The default welcome composition takes a name and URL. Use trusted application data when rendering.
+
+```php
+use App\Mail\Authentication\WelcomeMail;
+
+$html = (new WelcomeMail([
+    'name' => 'Ada',
+    'url' => 'https://example.com/dashboard',
+    'mailLocale' => 'fr',
+    'mailTheme' => ['brand' => ['name' => 'Studio North', 'primary' => '#2450ce']],
+]))->render();
+```
+
+Use `--variant=onboarding` on first install for a two-step welcome. Read the selected variant’s example in `resources/laramjml/previews/authentication/welcome.json`. Copy and themes are under `resources/laramjml`. Edit the HTML and text views under `resources/views/emails` and the shared Blade components under `resources/views/vendor/laramjml/components`.
+
+```bash
+php artisan laramjml:theme:install minimal
+php artisan laramjml:theme:create studio --extends=minimal
+php artisan laramjml:component:install button
+php artisan laramjml:block:install billing/invoice-summary
+php artisan laramjml:layout:install newsletter
+php artisan laramjml:status
+php artisan laramjml:template:diff authentication/welcome
+php artisan laramjml:template:update authentication/welcome --dry-run
+php artisan laramjml:update --dry-run
+```
+
+Commit the installed resources and `laramjml.lock` together. Inspect diffs before applying updates. Conflicting local changes must be resolved manually. Use a clean Git checkout for recovery if a process is interrupted. Generate real links, tokens and unsubscribe actions in the consuming application. The sample data is synthetic.
+
+## Import a local Plywick delivery (development version)
+
+This optional integration requires ext-zip and a compatible checkout of `plywick/runtime` providing `PortablePlan` (delivery/2) in your Composer autoloader. Use a trusted local ZIP. The manifest digest checks integrity and does not authenticate the publisher.
+
+```sh
+php artisan laramjml:template:import alpine.zip --dry-run
+php artisan laramjml:template:import alpine.zip
+```
+
+The importer validates the plan and generates Blade views locally. Repeat imports of identical files are safe. Use `--update` for a changed delivery. Resolve conflicts with local edits before retrying. For Alpine Express, pass the projected data array as `input` to both views.
+
+```php
+$html = view('emails.plywick.alpine_express', ['input' => $data])->render();
+$text = view('emails.plywick.alpine_express.plain', ['input' => $data])->render();
+```
+
+Keep the installed plan in `resources/laramjml/deliveries` alongside the generated views when deploying. Rendering requires no connection to Plywick.
+
 ## Quick start
 
 Create an MJML layout:
@@ -328,6 +385,111 @@ Run tests:
 composer test
 ```
 
+### Test application emails
+
+Run tests in a booted Laravel application with Node and MJML installed. Use synthetic fixtures and trusted application code. A scenario is a JSON object. For the view `booking.confirmation`, save this example as `resources/mail/scenarios/booking/confirmation/solo.json`.
+
+```json
+{"name":"Ada","seats":["A1"]}
+```
+
+Create `resources/views/booking/confirmation.mjml.blade.php`.
+
+```blade
+<mjml>
+  <mj-body>
+    <mj-section>
+      <mj-column>
+        <mj-text>{{ $name }}</mj-text>
+        @foreach ($seats as $seat)
+          <mj-text>{{ $seat }}</mj-text>
+        @endforeach
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>
+```
+
+Add an optional entry to the array in `config/laramjml.php`. Each key is a literal Laravel view name. Laravel validation rules operate on the decoded fixture. Use the same constraints for all locales.
+
+```php
+'testing' => [
+    'booking.confirmation' => [
+        'rules' => [
+            'name' => 'required|string',
+            'seats' => 'present|array',
+            'seats.*' => 'string',
+        ],
+        'contains' => ['solo' => ['A1']],
+        'forbidden' => ['PLACEHOLDER'],
+        'require_alt' => true,
+        'max_html_bytes' => 100000,
+        'max_mime_bytes' => 500000,
+        'snapshot' => true,
+    ],
+],
+```
+
+Use `text` for a companion plain Blade view name and `inline` for an image map such as `['logo' => 'images/logo.png']` relative to resources. Reference it using `src="cid:logo"`. The suite checks configured inline images, contract rules, output fragments, HTML and MIME budgets and optional snapshots. HTML checks are static heuristics. Remote URLs are never probed. The MIME budget for views measures a synthetic email. Use a Mailable to test its own composition.
+
+```bash
+php artisan laramjml:test booking.confirmation --scenario=solo --locale=en --locale=fr --record
+php artisan laramjml:test --locale=en --locale=fr
+```
+
+Review and commit new HTML references under `tests/__snapshots__/laramjml`. Recording exclusively creates missing files. An existing reference is always compared byte for byte. To accept an intentional change, move that reference aside, record locally and review the diff. Pin MJML and freeze volatile dates and identifiers. Keep recording disabled in CI.
+
+### PHPUnit and Pest
+
+Use the following chain in a Laravel PHPUnit test method or a Pest test using your Laravel TestCase. It uses the same fixtures and snapshots as Artisan.
+
+```php
+use EvanSchleret\LaraMjml\LaraMjml;
+
+it('renders a solo booking', function () {
+    LaraMjml::test('booking.confirmation')
+        ->scenario('solo')
+        ->locale('fr')
+        ->assertValidContract()
+        ->assertRenders()
+        ->assertNoMissingVariables()
+        ->assertValidMime()
+        ->assertMatchesSnapshot();
+});
+```
+
+Use `assertHasPlainText()` and `assertHasInlineImage('logo')` when the message includes those parts. Use `html()` for custom assertions. Pass a prepared Laravel Mailable to `LaraMjml::mailable($mail)->assertRenders()->assertValidMime()`. Standard Mailables use an isolated array transport with a synthetic recipient. Their application code, callbacks and views still run. Stub external services and avoid production credentials. Artisan discovers JSON view scenarios only.
+
+### CI reports
+
+```bash
+php artisan laramjml:test --format=json > mail.json
+php artisan laramjml:test --format=junit > mail.xml
+php artisan laramjml:test --format=github
+```
+
+Choose one format per run. An empty selection or failed scenario exits 1. An unsupported format exits 2. JSON v1 includes one row per fixture and locale, sizes and skipped optional checks on success. Failures are reported without fixture values. The runner continues with subsequent scenarios.
+
+For GitHub Actions, add these steps after checking out your Laravel app, installing Composer and Bun dependencies, and preparing the testing environment with Node and MJML available.
+
+```yaml
+- name: Check email scenarios
+  env:
+    APP_ENV: testing
+    MAIL_MAILER: array
+  run: php artisan laramjml:test --locale=en --locale=fr --format=github
+- name: Run application tests
+  run: vendor/bin/pest --no-coverage --log-junit mail-tests.xml
+- uses: actions/upload-artifact@v4
+  if: always()
+  with:
+    name: mail-tests
+    path: mail-tests.xml
+    retention-days: 7
+```
+
+For PHPUnit applications, use `vendor/bin/phpunit --no-coverage --log-junit mail-tests.xml`. For other pipelines, collect the Artisan JUnit output even on failure and preserve the command exit code.
+
 ## Validate MJML templates
 
 Validate all MJML Blade layouts:
@@ -380,9 +542,21 @@ php artisan laramjml:validate \
 
 The `--data` option accepts a JSON object and defaults to an empty object. Without `--render`, the command keeps validating the original template source as in previous versions.
 
+### Check the generated example
+
+The development version renders Blade layouts, sections and includes in both commands. Preview converts the complete document to HTML once. Validation checks the rendered MJML before conversion to HTML.
+
+```bash
+php artisan laramjml:install
+php artisan laramjml:preview emails.example --data='{"name":"Ada"}' --no-open
+php artisan laramjml:validate --path=resources/views/emails/example.mjml.blade.php --render --data='{"name":"Ada"}'
+```
+
+In v1.1.0 these commands can report `Undefined variable $__env` for inherited views. Use a standalone document for CLI checks on that release.
+
 ## Roadmap
 
-- [ ] Add an optional Artisan install command (`laramjml:install`) to publish config in one step
+- [x] Add an optional Artisan install command (`laramjml:install`) to publish config in one step
 - [ ] Add optional plain HTML fallback rendering when MJML conversion fails
 - [x] Add built-in MJML lint/validate command for CI workflows
 - [ ] Add a stub generator for MJML layout + starter email view
