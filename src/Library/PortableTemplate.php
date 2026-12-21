@@ -3,6 +3,7 @@
 namespace EvanSchleret\LaraMjml\Library;
 
 use Plywick\Runtime\PortablePlan;
+use Plywick\Runtime\VisualPlan;
 use RuntimeException;
 use ZipArchive;
 
@@ -41,9 +42,22 @@ final class PortableTemplate
         if (! class_exists(PortablePlan::class)) {
             throw new RuntimeException('Install the optional plywick/runtime package with delivery/2 support.');
         }
-        new PortablePlan($plan);
+        self::plan($plan);
 
         return [$plan['id'], $raw];
+    }
+
+    private static function plan(array $plan): PortablePlan|VisualPlan
+    {
+        if (($plan['version'] ?? '') === 'delivery/3') {
+            if (! class_exists(VisualPlan::class)) {
+                throw new RuntimeException('Update plywick/runtime for visual deliveries.');
+            }
+
+            return new VisualPlan($plan);
+        }
+
+        return new PortablePlan($plan);
     }
 
     public static function prepare(string $id, array $input): array
@@ -53,7 +67,7 @@ final class PortableTemplate
         }
         $plan = json_decode(file_get_contents(resource_path("laramjml/deliveries/$id.json")), true, 32, JSON_THROW_ON_ERROR);
 
-        return (new PortablePlan($plan))->prepare($input);
+        return self::plan($plan)->prepare($input);
     }
 
     public static function install(string $file, bool $dryRun, bool $update): array
@@ -83,6 +97,9 @@ BLADE);
   </mj-body>
 </mjml>
 BLADE;
+        if (json_decode($raw, true, 32, JSON_THROW_ON_ERROR)['version'] === 'delivery/3') {
+            $markup = '{!! $pw[\'mjml\'] !!}';
+        }
         $files = [
             "resources/laramjml/deliveries/$id.json" => $raw,
             "resources/views/emails/plywick/$id.mjml.blade.php" => $header."\n".$markup,

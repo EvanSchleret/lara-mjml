@@ -51,6 +51,23 @@ class PortableImportTest extends TestCase
         $this->assertFileDoesNotExist(base_path('laramjml.lock'));
     }
 
+    public function test_visual_delivery_uses_projected_data(): void
+    {
+        if (! getenv('VISUAL_ZIP')) {
+            $this->markTestSkipped('Set VISUAL_ZIP for browser export.');
+        }
+        require_once getenv('PLYWICK_TEST_RUNTIME').'/vendor/autoload.php';
+        $options = ['archive' => getenv('VISUAL_ZIP')];
+        $this->artisan('laramjml:template:import', $options)->assertSuccessful();
+        $this->artisan('laramjml:template:import', $options)->expectsOutput('No changes.')->assertSuccessful();
+        $input = ['booking' => ['seat' => '42C', 'train' => 'Local <test>']];
+        $html = view('emails.plywick.email', compact('input'))->render();
+        $this->assertStringContainsString('42C', $html);
+        $this->assertStringNotContainsString('19B', $html);
+        $this->assertStringContainsString('Local &lt;test&gt;', $html);
+        $this->assertStringContainsString('42C', view('emails.plywick.email.plain', compact('input'))->render());
+    }
+
     public function test_studio_delivery_with_optional_runtime(): void
     {
         $dir = getenv('PLYWICK_TEST_VECTORS');

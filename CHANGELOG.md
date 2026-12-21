@@ -4,6 +4,8 @@ All notable changes to `lara-mjml` will be documented in this file.
 
 ## Unreleased
 
+- Support optional Studio delivery/3 visual plans with local MJML generation and nested string inputs.
+
 - Added optional local Plywick delivery/2 ZIP imports with generated Blade views, dry runs and conflict-aware updates.
 
 - Added Laravel mail scenario tests for PHPUnit, Pest and `laramjml:test`, including strict MJML view compilation, local HTML snapshots, MIME checks and GitHub, JSON and JUnit reports.
