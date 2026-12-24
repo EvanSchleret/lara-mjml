@@ -584,3 +584,15 @@ If you want to explore more of my packages:
 - Security policy: [SECURITY.md](SECURITY.md)
 - Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - License: [LICENSE](LICENSE)
+
+### Single-delivery access
+
+Studio can issue a ten-minute download link and a separate single-use code for a visual delivery. Use the configured HTTPS API origin (default https://api.plywick.com). For local development only, set LARAMJML_DELIVERY_ORIGIN=http://127.0.0.1:8100. The target application needs a valid application key and a cache that persists across Artisan invocations. Never put the code in shell arguments.
+
+```bash
+php artisan laramjml:login "$DELIVERY_URL"
+php artisan laramjml:template:import "$DELIVERY_URL" --dry-run
+php artisan laramjml:template:import "$DELIVERY_URL"
+```
+
+Login downloads one ZIP. It validates the manifest and plan, then caches the archive encrypted for up to ten minutes. A successful installation clears the local cache entry. Fetch a fresh link if redemption is interrupted. Use a local ZIP for disconnected installs. The optional runtime must support delivery/5 for loop counters, conditional styling and fallback text. Installed views do not contact Studio at send time.

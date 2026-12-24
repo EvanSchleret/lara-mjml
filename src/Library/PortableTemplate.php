@@ -49,7 +49,7 @@ final class PortableTemplate
 
     private static function plan(array $plan): PortablePlan|VisualPlan
     {
-        if (in_array($plan['version'] ?? '', ['delivery/3', 'delivery/4'], true)) {
+        if (in_array($plan['version'] ?? '', ['delivery/3', 'delivery/4', 'delivery/5'], true)) {
             if (! class_exists(VisualPlan::class)) {
                 throw new RuntimeException('Update plywick/runtime for visual deliveries.');
             }
@@ -97,7 +97,7 @@ BLADE);
   </mj-body>
 </mjml>
 BLADE;
-        if (in_array(json_decode($raw, true, 32, JSON_THROW_ON_ERROR)['version'], ['delivery/3', 'delivery/4'], true)) {
+        if (in_array(json_decode($raw, true, 32, JSON_THROW_ON_ERROR)['version'], ['delivery/3', 'delivery/4', 'delivery/5'], true)) {
             $markup = '{!! $pw[\'mjml\'] !!}';
         }
         $files = [

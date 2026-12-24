@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delivery_origin' => env('LARAMJML_DELIVERY_ORIGIN', 'https://api.plywick.com'),
     'registry_file' => env('LARAMJML_REGISTRY_FILE'),
     'theme' => env('LARAMJML_THEME', 'minimal'),
     'brand' => [

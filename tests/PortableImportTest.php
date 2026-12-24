@@ -2,6 +2,7 @@
 
 use EvanSchleret\LaraMjml\Providers\LaraMjmlServiceProvider;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Orchestra\Testbench\TestCase;
 
 class PortableImportTest extends TestCase
@@ -80,6 +81,41 @@ class PortableImportTest extends TestCase
         File::put($blade, 'custom');
         $this->artisan('laramjml:template:import', $options + ['--update' => true])->assertFailed();
         $this->assertSame('custom', File::get($blade));
+    }
+
+    public function test_login_rejects_unknown_origins_without_a_request(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake();
+        $this->artisan('laramjml:login', ['url' => 'https://invalid.example/api/deliveries/123'])->assertFailed();
+        Http::assertNothingSent();
+    }
+
+    public function test_link_import_renders_visual_logic_offline(): void
+    {
+        if (! ($dir = getenv('PLYWICK_TEST_VECTORS')) || ! is_file($dir.'/logic.zip')) {
+            $this->markTestSkipped('Generate the Studio visual logic vectors.');
+        }
+        require_once getenv('PLYWICK_TEST_RUNTIME').'/vendor/autoload.php';
+        config(['app.key' => 'base64:'.base64_encode(random_bytes(32)), 'cache.default' => 'array']);
+        $url = 'https://api.plywick.com/api/deliveries/518a13cd-082a-431c-b375-558fb061c3f1';
+        $code = bin2hex(random_bytes(32));
+        Http::preventStrayRequests();
+        Http::fake([$url => Http::response(File::get($dir.'/logic.zip'), 200, ['Content-Type' => 'application/zip'])]);
+        $this->artisan('laramjml:login', compact('url'))->expectsQuestion('Single-use delivery code', $code)->assertSuccessful();
+        Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer '.$code));
+        $options = ['archive' => $url];
+        $this->artisan('laramjml:template:import', $options + ['--dry-run' => true])->assertSuccessful();
+        $this->artisan('laramjml:template:import', $options)->assertSuccessful();
+        $this->artisan('laramjml:template:import', $options)->assertFailed();
+        $vectors = json_decode(File::get($dir.'/vectors.json'), true, 32, JSON_THROW_ON_ERROR);
+        foreach ($vectors['cases'] as $case) {
+            $html = view('emails.plywick.logic', ['input' => $case['data']])->render();
+            $this->assertStringContainsString(match ($case['id']) {
+                'family' => 'And 1 more', 'empty' => 'No seats', default => 'Paid',
+            }, $html);
+        }
+        Http::assertSentCount(1);
     }
 
     public function test_visual_delivery_uses_projected_data(): void

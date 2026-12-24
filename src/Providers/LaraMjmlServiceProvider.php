@@ -4,6 +4,7 @@ namespace EvanSchleret\LaraMjml\Providers;
 
 use EvanSchleret\LaraMjml\Commands\ImportTemplateCommand;
 use EvanSchleret\LaraMjml\Commands\LibraryCommand;
+use EvanSchleret\LaraMjml\Commands\LoginCommand;
 use EvanSchleret\LaraMjml\Commands\MakeMjmlMailCommand;
 use EvanSchleret\LaraMjml\Commands\MakeMjmlNotificationCommand;
 use EvanSchleret\LaraMjml\Commands\MjmlDoctorCommand;
@@ -47,6 +48,7 @@ class LaraMjmlServiceProvider extends ServiceProvider
             });
             $this->commands([
                 ImportTemplateCommand::class,
+                LoginCommand::class,
                 MjmlDoctorCommand::class,
                 MjmlInstallCommand::class,
                 MakeMjmlMailCommand::class,
