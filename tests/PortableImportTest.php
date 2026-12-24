@@ -52,6 +52,12 @@ class PortableImportTest extends TestCase
         $this->assertFileDoesNotExist(base_path('laramjml.lock'));
     }
 
+    public function test_json_failure_omits_delivery_details(): void
+    {
+        $this->artisan('laramjml:template:import', ['archive' => 'https://example.com/private', '--json' => true])
+            ->expectsOutput('{"status":"failed"}')->assertFailed();
+    }
+
     public function test_nested_visual_delivery_preserves_local_changes(): void
     {
         if (! ($dir = getenv('PLYWICK_TEST_VECTORS')) || ! is_file($dir.'/nested.zip')) {
@@ -60,9 +66,13 @@ class PortableImportTest extends TestCase
         require_once getenv('PLYWICK_TEST_RUNTIME').'/vendor/autoload.php';
         $options = ['archive' => $dir.'/nested.zip'];
         $this->artisan('laramjml:template:import', $options + ['--dry-run' => true])->assertSuccessful();
+        $this->artisan('laramjml:template:import', $options + ['--dry-run' => true, '--json' => true])
+            ->expectsOutputToContain('"status":"planned"')->assertSuccessful();
         $this->assertFileDoesNotExist(base_path('laramjml.lock'));
         $this->artisan('laramjml:template:import', $options)->assertSuccessful();
         $this->artisan('laramjml:template:import', $options)->expectsOutput('No changes.')->assertSuccessful();
+        $this->artisan('laramjml:template:import', $options + ['--json' => true])
+            ->expectsOutput('{"status":"unchanged","file_count":0}')->assertSuccessful();
         $vectors = json_decode(File::get($dir.'/vectors.json'), true, 32, JSON_THROW_ON_ERROR);
         foreach ($vectors['cases'] as $case) {
             $data = ['input' => $case['data']];
