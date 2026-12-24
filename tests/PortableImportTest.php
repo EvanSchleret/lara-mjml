@@ -51,6 +51,37 @@ class PortableImportTest extends TestCase
         $this->assertFileDoesNotExist(base_path('laramjml.lock'));
     }
 
+    public function test_nested_visual_delivery_preserves_local_changes(): void
+    {
+        if (! ($dir = getenv('PLYWICK_TEST_VECTORS')) || ! is_file($dir.'/nested.zip')) {
+            $this->markTestSkipped('Generate the nested Studio vectors.');
+        }
+        require_once getenv('PLYWICK_TEST_RUNTIME').'/vendor/autoload.php';
+        $options = ['archive' => $dir.'/nested.zip'];
+        $this->artisan('laramjml:template:import', $options + ['--dry-run' => true])->assertSuccessful();
+        $this->assertFileDoesNotExist(base_path('laramjml.lock'));
+        $this->artisan('laramjml:template:import', $options)->assertSuccessful();
+        $this->artisan('laramjml:template:import', $options)->expectsOutput('No changes.')->assertSuccessful();
+        $vectors = json_decode(File::get($dir.'/vectors.json'), true, 32, JSON_THROW_ON_ERROR);
+        foreach ($vectors['cases'] as $case) {
+            $data = ['input' => $case['data']];
+            $plain = trim(view('emails.plywick.nested.plain', $data)->render());
+            $html = view('emails.plywick.nested', $data)->render();
+            if ($case['id'] === 'empty') {
+                $this->assertSame('', $plain);
+                $this->assertStringNotContainsString('Paid', $html);
+            } else {
+                $this->assertStringContainsString('Jamie / RE 41', $plain);
+                $this->assertStringContainsString('Jamie / RE 41', $html);
+                $this->assertStringNotContainsString('Mia', $html);
+            }
+        }
+        $blade = resource_path('views/emails/plywick/nested.mjml.blade.php');
+        File::put($blade, 'custom');
+        $this->artisan('laramjml:template:import', $options + ['--update' => true])->assertFailed();
+        $this->assertSame('custom', File::get($blade));
+    }
+
     public function test_visual_delivery_uses_projected_data(): void
     {
         if (! getenv('VISUAL_ZIP')) {

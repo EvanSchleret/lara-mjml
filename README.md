@@ -121,6 +121,8 @@ php artisan laramjml:template:import alpine.zip
 
 The native Studio canvas also exports delivery/3 archives. Install a runtime checkout with VisualPlan and ext-mbstring for these deliveries. For a variable named booking.seat pass `['input' => ['booking' => ['seat' => '42C']]]` to the installed view. Values must be strings. Missing values fail rendering. Sample data is excluded from the ZIP. Gallery sections remain outside this format.
 
+For conditional and repeated visual groups, use a runtime with delivery/4 support. Pass the typed input expected by the document, including native booleans and lists of records. Run `php artisan laramjml:template:import nested.zip --dry-run` to inspect the installation, then repeat without `--dry-run`. An unchanged archive is a no-op. Review changes using `--update --dry-run` before applying `--update`. Keep your own edits in separate views. The installer refuses to replace locally modified files.
+
 The importer validates the plan and generates Blade views locally. Repeat imports of identical files are safe. Use `--update` for a changed delivery. Resolve conflicts with local edits before retrying. For Alpine Express, pass the projected data array as `input` to both views.
 
 ```php
