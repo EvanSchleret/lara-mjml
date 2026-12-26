@@ -112,7 +112,9 @@ class PortableImportTest extends TestCase
         Http::fake(['*' => Http::response('', 403)]);
         $url = 'https://api.plywick.com/api/deliveries/518a13cd-082a-431c-b375-558fb061c3f1';
         $tester = new CommandTester(Artisan::all()['laramjml:login']);
-        $args = ['url' => $url, '--code-stdin' => true];
+        $this->assertSame(1, $tester->execute(['url' => $url, '--json' => true]));
+        $this->assertSame('code_stdin_required', json_decode($tester->getDisplay(), true, 8, JSON_THROW_ON_ERROR)['error']);
+        $args = ['url' => $url, '--code-stdin' => true, '--json' => true];
         $tester->setInputs(['malformed-code']);
         $this->assertSame(1, $tester->execute($args));
         Http::assertNothingSent();
@@ -121,6 +123,25 @@ class PortableImportTest extends TestCase
         $this->assertSame(1, $tester->execute($args));
         Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer '.$code));
         $this->assertStringNotContainsString($code, $tester->getDisplay());
+        $this->assertSame(['ready' => false, 'error' => 'delivery_unavailable'], json_decode($tester->getDisplay(), true, 8, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_piped_login_returns_machine_readable_expiry(): void
+    {
+        if (! ($dir = getenv('PLYWICK_TEST_VECTORS')) || ! is_file($dir.'/logic.zip')) {
+            $this->markTestSkipped('Generate the Studio visual logic vectors.');
+        }
+        require_once getenv('PLYWICK_TEST_RUNTIME').'/vendor/autoload.php';
+        config(['app.key' => 'base64:'.base64_encode(random_bytes(32)), 'cache.default' => 'array']);
+        $url = 'https://api.plywick.com/api/deliveries/518a13cd-082a-431c-b375-558fb061c3f1';
+        $code = bin2hex(random_bytes(32));
+        Http::preventStrayRequests();
+        Http::fake([$url => Http::response(File::get($dir.'/logic.zip'), 200, ['Content-Type' => 'application/zip'])]);
+        $tester = new CommandTester(Artisan::all()['laramjml:login']);
+        $tester->setInputs([$code]);
+        $this->assertSame(0, $tester->execute(['url' => $url, '--code-stdin' => true, '--json' => true]));
+        $this->assertSame(['ready' => true, 'ttl_seconds' => 600], json_decode($tester->getDisplay(), true, 8, JSON_THROW_ON_ERROR));
+        Http::assertSentCount(1);
     }
 
     public function test_link_import_renders_visual_logic_offline(): void
