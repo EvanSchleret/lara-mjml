@@ -624,6 +624,18 @@ Login downloads one ZIP. It validates the manifest and plan, then caches the arc
 
 Add `--json` to `laramjml:login --code-stdin` for a non-interactive CI result. A successful command prints `{"ready":true,"ttl_seconds":600}`. Failure returns exit code 1 and a JSON error code. Neither the URL nor the delivery code appears in the result.
 
+For a single CI job without a cached archive, pipe a fresh delivery code directly into the importer.
+
+```sh
+printf '%s\n' "$DELIVERY_CODE" | php artisan laramjml:template:import "$DELIVERY_URL" --code-stdin --update --json --no-interaction
+```
+
+Use a masked secret and disable shell tracing. Each download consumes a code, including `--dry-run` and `--check`. Use the login workflow above to check and install the same delivery with one code. A check returns 2 for pending changes, 0 for an unchanged installation and 1 for failure.
+
 ### Local delivery status
 
 Run `php artisan laramjml:delivery "$DELIVERY_URL" --json` to check a cached delivery offline. Exit codes are 0 for ready, 2 for missing or expired, and 1 for invalid data or a cache failure. Add `--forget` to remove only that cached delivery. Installed files are unaffected. Dynamic row values, metrics and HTTPS image sources require a runtime supporting `delivery/6`.
+
+### Inline QR and Code 128 images
+
+For delivery/7 templates install an updated Plywick runtime, enable GD and run `composer require tecnickcom/tc-lib-barcode:^2.5`. During Laravel mail rendering the connector embeds local PNGs via the message object. Plain text and standalone views without a message retain the code text. Use printable ASCII, up to 256 characters for QR or 40 for Code 128 and at most 20 images per message. Check readability on real devices before sending.

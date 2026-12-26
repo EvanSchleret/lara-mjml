@@ -23,11 +23,15 @@
         "illuminate/mail": "^12.60|^13.10",
         "spatie/mjml-php": "^1.3.0"
     },
+    "suggest": {
+        "tecnickcom/tc-lib-barcode": "Install ^2.5 with ext-gd to embed QR and Code 128 images in Plywick mail."
+    },
     "require-dev": {
+        "laravel/pint": "^1.30",
         "orchestra/testbench": "^10.0 || ^11.0",
         "pestphp/pest": "^3.8",
-        "laravel/pint": "^1.30",
-        "spatie/ray": "^1.48"
+        "spatie/ray": "^1.48",
+        "tecnickcom/tc-lib-barcode": "^2.5"
     },
     "extra": {
         "laravel": {

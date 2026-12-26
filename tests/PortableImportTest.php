@@ -1,11 +1,13 @@
 <?php
 
 use EvanSchleret\LaraMjml\Providers\LaraMjmlServiceProvider;
+use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Orchestra\Testbench\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Mime\Email;
 
 class PortableImportTest extends TestCase
 {
@@ -146,6 +148,61 @@ class PortableImportTest extends TestCase
         $this->artisan('laramjml:delivery', $options + ['--forget' => true])->expectsOutput('{"status":"cleared"}')->assertSuccessful();
         $this->artisan('laramjml:delivery', $options)->expectsOutput('{"status":"missing"}')->assertExitCode(2);
         Http::assertSentCount(1);
+    }
+
+    public function test_single_use_sync_checks_installs_and_does_not_cache(): void
+    {
+        if (! ($dir = getenv('PLYWICK_TEST_VECTORS')) || ! is_file($dir.'/logic.zip')) {
+            $this->markTestSkipped('Generate the Studio visual logic vectors.');
+        }
+        require_once getenv('PLYWICK_TEST_RUNTIME').'/vendor/autoload.php';
+        config(['cache.default' => 'array']);
+        $url = 'https://api.plywick.com/api/deliveries/518a13cd-082a-431c-b375-558fb061c3f1';
+        Http::preventStrayRequests();
+        Http::fake([$url => fn () => Http::response(File::get($dir.'/logic.zip'), 200, ['Content-Type' => 'application/zip'])]);
+        $tester = new CommandTester(Artisan::all()['laramjml:template:import']);
+        $args = ['archive' => $url, '--code-stdin' => true, '--json' => true];
+        $tester->setInputs(['invalid']);
+        $this->assertSame(1, $tester->execute($args));
+        Http::assertNothingSent();
+        foreach ([[true, 2, 'planned'], [false, 0, 'installed'], [true, 0, 'unchanged']] as [$check, $exit, $status]) {
+            $code = bin2hex(random_bytes(32));
+            $tester->setInputs([$code]);
+            $this->assertSame($exit, $tester->execute($args + ['--check' => $check]));
+            $this->assertStringNotContainsString($code, $tester->getDisplay());
+            $this->assertSame($status, json_decode($tester->getDisplay(), true, 8, JSON_THROW_ON_ERROR)['status']);
+            $this->artisan('laramjml:delivery', compact('url'))->assertExitCode(2);
+        }
+        Http::assertSentCount(3);
+    }
+
+    public function test_local_symbol_delivery_embeds_png_parts_and_keeps_text(): void
+    {
+        if (! ($dir = getenv('PLYWICK_TEST_VECTORS')) || ! is_file($dir.'/symbols.zip')) {
+            $this->markTestSkipped('Generate the Studio symbol vectors.');
+        }
+        require_once getenv('PLYWICK_TEST_RUNTIME').'/vendor/autoload.php';
+        Http::preventStrayRequests();
+        $this->artisan('laramjml:template:import', ['archive' => $dir.'/symbols.zip'])->assertSuccessful();
+        $email = new Email;
+        $message = new Message($email);
+        $html = view('emails.plywick.symbols', ['input' => [], 'message' => $message])->render();
+        $this->assertCount(2, $email->getAttachments());
+        foreach ($email->getAttachments() as $index => $part) {
+            [$width, $height] = getimagesizefromstring($part->getBody());
+            if ($index === 0) {
+                $this->assertSame($width, $height);
+            } else {
+                $this->assertSame(120, $height);
+                $this->assertGreaterThan($height, $width);
+            }
+            $this->assertSame('inline', $part->getDisposition());
+            $this->assertStringStartsWith("\x89PNG", $part->getBody());
+            $this->assertStringContainsString('cid:'.$part->getContentId(), $html);
+        }
+        $this->assertStringContainsString('PW-123', $html);
+        $this->assertStringContainsString('REF-101', view('emails.plywick.symbols.plain', ['input' => []])->render());
+        Http::assertNothingSent();
     }
 
     public function test_dynamic_rows_render_offline(): void

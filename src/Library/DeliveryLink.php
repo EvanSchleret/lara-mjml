@@ -24,6 +24,20 @@ final class DeliveryLink
 
     public static function login(string $url, string $code): void
     {
+        $bytes = self::download($url, $code);
+        self::withFile($bytes, fn ($path) => PortableTemplate::read($path));
+        if (! Cache::put(self::key($url), Crypt::encryptString($bytes), 600)) {
+            throw new RuntimeException('Cannot retain delivery.');
+        }
+    }
+
+    public static function installOnce(string $url, string $code, bool $dryRun, bool $update): array
+    {
+        return self::withFile(self::download($url, $code), fn ($path) => PortableTemplate::install($path, $dryRun, $update));
+    }
+
+    private static function download(string $url, string $code): string
+    {
         self::validate($url);
         if (! preg_match('/^[a-f0-9]{64}$/D', $code)) {
             throw new RuntimeException('Invalid delivery code.');
@@ -41,10 +55,8 @@ final class DeliveryLink
         if (! $bytes || strlen($bytes) > 524288) {
             throw new RuntimeException('Invalid delivery size.');
         }
-        self::withFile($bytes, fn ($path) => PortableTemplate::read($path));
-        if (! Cache::put(self::key($url), Crypt::encryptString($bytes), 600)) {
-            throw new RuntimeException('Cannot retain delivery.');
-        }
+
+        return $bytes;
     }
 
     public static function ready(string $url): bool
