@@ -123,6 +123,17 @@ The native Studio canvas also exports delivery/3 archives. Install a runtime che
 
 Use `php artisan laramjml:template:import alpine.zip --dry-run --json` in CI. A successful command reports `planned`, `installed` or `unchanged` and a file count. A failed import returns a nonzero exit code and `{"status":"failed"}` without archive paths or delivery credentials. Add `--update` to check an upgrade.
 
+### Verify installed templates in GitHub Actions
+
+After installing the application dependencies, compare the committed archive with the installed views and lock file.
+
+```yaml
+- name: Check installed email
+  run: php artisan laramjml:template:import alpine.zip --check --json
+```
+
+The check performs a read-only update preview. Exit code `0` means the files match, `2` means installation or updates are pending, and `1` indicates an error such as a protected local edit. A check never consumes a cached delivery. Use a local archive in CI to avoid interactive authentication.
+
 For conditional and repeated visual groups, use a runtime with delivery/4 support. Pass the typed input expected by the document, including native booleans and lists of records. Run `php artisan laramjml:template:import nested.zip --dry-run` to inspect the installation, then repeat without `--dry-run`. An unchanged archive is a no-op. Review changes using `--update --dry-run` before applying `--update`. Keep your own edits in separate views. The installer refuses to replace locally modified files.
 
 The importer validates the plan and generates Blade views locally. Repeat imports of identical files are safe. Use `--update` for a changed delivery. Resolve conflicts with local edits before retrying. For Alpine Express, pass the projected data array as `input` to both views.

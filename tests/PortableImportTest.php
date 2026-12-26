@@ -68,11 +68,14 @@ class PortableImportTest extends TestCase
         $this->artisan('laramjml:template:import', $options + ['--dry-run' => true])->assertSuccessful();
         $this->artisan('laramjml:template:import', $options + ['--dry-run' => true, '--json' => true])
             ->expectsOutputToContain('"status":"planned"')->assertSuccessful();
+        $check = $options + ['--check' => true, '--json' => true];
+        $this->artisan('laramjml:template:import', $check)->expectsOutputToContain('"status":"planned"')->assertExitCode(2);
         $this->assertFileDoesNotExist(base_path('laramjml.lock'));
         $this->artisan('laramjml:template:import', $options)->assertSuccessful();
         $this->artisan('laramjml:template:import', $options)->expectsOutput('No changes.')->assertSuccessful();
         $this->artisan('laramjml:template:import', $options + ['--json' => true])
             ->expectsOutput('{"status":"unchanged","file_count":0}')->assertSuccessful();
+        $this->artisan('laramjml:template:import', $check)->expectsOutputToContain('"status":"unchanged"')->assertSuccessful();
         $vectors = json_decode(File::get($dir.'/vectors.json'), true, 32, JSON_THROW_ON_ERROR);
         foreach ($vectors['cases'] as $case) {
             $data = ['input' => $case['data']];

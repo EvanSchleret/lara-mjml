@@ -9,7 +9,7 @@ use Throwable;
 
 final class ImportTemplateCommand extends Command
 {
-    protected $signature = 'laramjml:template:import {archive} {--dry-run} {--update} {--json}';
+    protected $signature = 'laramjml:template:import {archive} {--dry-run} {--update} {--check : Verify installation without writing files} {--json}';
 
     protected $description = 'Install a local or authorized Plywick delivery using trusted Blade templates';
 
@@ -18,21 +18,24 @@ final class ImportTemplateCommand extends Command
         try {
             $archive = $this->argument('archive');
             $importer = str_contains($archive, '://') ? DeliveryLink::class : PortableTemplate::class;
-            $files = $importer::install($archive, $this->option('dry-run'), $this->option('update'));
+            $check = $this->option('check');
+            $dryRun = $check || $this->option('dry-run');
+            $files = $importer::install($archive, $dryRun, $check || $this->option('update'));
+            $exit = $check && $files ? 2 : self::SUCCESS;
             if ($this->option('json')) {
                 $this->line(json_encode([
-                    'status' => ! $files ? 'unchanged' : ($this->option('dry-run') ? 'planned' : 'installed'),
+                    'status' => ! $files ? 'unchanged' : ($dryRun ? 'planned' : 'installed'),
                     'file_count' => count($files),
                 ], JSON_THROW_ON_ERROR));
 
-                return self::SUCCESS;
+                return $exit;
             }
             foreach ($files as $file) {
                 $this->line($file);
             }
-            $this->info(! $files ? 'No changes.' : ($this->option('dry-run') ? 'Dry run complete.' : 'Installed.'));
+            $this->info(! $files ? 'No changes.' : ($dryRun ? 'Dry run complete.' : 'Installed.'));
 
-            return self::SUCCESS;
+            return $exit;
         } catch (Throwable $e) {
             if ($this->option('json')) {
                 $this->line('{"status":"failed"}');
