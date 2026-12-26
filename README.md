@@ -123,6 +123,18 @@ The native Studio canvas also exports delivery/3 archives. Install a runtime che
 
 Use `php artisan laramjml:template:import alpine.zip --dry-run --json` in CI. A successful command reports `planned`, `installed` or `unchanged` and a file count. A failed import returns a nonzero exit code and `{"status":"failed"}` without archive paths or delivery credentials. Add `--update` to check an upgrade.
 
+### Authorize a delivery in a non-interactive job
+
+Feed the single-use code through a pipe from a protected secret source. Disable shell tracing and never pass the code as an argument.
+
+```bash
+set +x
+printf '%s\n' "$DELIVERY_CODE" | php artisan laramjml:login "$DELIVERY_URL" --code-stdin --no-interaction
+php artisan laramjml:template:import "$DELIVERY_URL" --check --json
+```
+
+Authorization is limited to this delivery. Use the same application key and cache for both commands. Use the interactive hidden prompt on a terminal.
+
 ### Verify installed templates in GitHub Actions
 
 After installing the application dependencies, compare the committed archive with the installed views and lock file.

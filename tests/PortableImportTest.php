@@ -1,9 +1,11 @@
 <?php
 
 use EvanSchleret\LaraMjml\Providers\LaraMjmlServiceProvider;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Orchestra\Testbench\TestCase;
+use Symfony\Component\Console\Tester\CommandTester;
 
 class PortableImportTest extends TestCase
 {
@@ -102,6 +104,23 @@ class PortableImportTest extends TestCase
         Http::fake();
         $this->artisan('laramjml:login', ['url' => 'https://invalid.example/api/deliveries/123'])->assertFailed();
         Http::assertNothingSent();
+    }
+
+    public function test_piped_delivery_code_is_private_and_validated_before_the_request(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['*' => Http::response('', 403)]);
+        $url = 'https://api.plywick.com/api/deliveries/518a13cd-082a-431c-b375-558fb061c3f1';
+        $tester = new CommandTester(Artisan::all()['laramjml:login']);
+        $args = ['url' => $url, '--code-stdin' => true];
+        $tester->setInputs(['malformed-code']);
+        $this->assertSame(1, $tester->execute($args));
+        Http::assertNothingSent();
+        $code = bin2hex(random_bytes(32));
+        $tester->setInputs([$code]);
+        $this->assertSame(1, $tester->execute($args));
+        Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer '.$code));
+        $this->assertStringNotContainsString($code, $tester->getDisplay());
     }
 
     public function test_link_import_renders_visual_logic_offline(): void
