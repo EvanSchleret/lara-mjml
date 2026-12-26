@@ -2,6 +2,7 @@
 
 namespace EvanSchleret\LaraMjml\Providers;
 
+use EvanSchleret\LaraMjml\Commands\DeliveryCommand;
 use EvanSchleret\LaraMjml\Commands\ImportTemplateCommand;
 use EvanSchleret\LaraMjml\Commands\LibraryCommand;
 use EvanSchleret\LaraMjml\Commands\LoginCommand;
@@ -48,6 +49,7 @@ class LaraMjmlServiceProvider extends ServiceProvider
             });
             $this->commands([
                 ImportTemplateCommand::class,
+                DeliveryCommand::class,
                 LoginCommand::class,
                 MjmlDoctorCommand::class,
                 MjmlInstallCommand::class,

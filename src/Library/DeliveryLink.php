@@ -47,6 +47,28 @@ final class DeliveryLink
         }
     }
 
+    public static function ready(string $url): bool
+    {
+        self::validate($url);
+        $encrypted = Cache::get(self::key($url));
+        if (! is_string($encrypted)) {
+            return false;
+        }
+        self::withFile(Crypt::decryptString($encrypted), fn ($path) => PortableTemplate::read($path));
+
+        return true;
+    }
+
+    public static function forget(string $url): void
+    {
+        self::validate($url);
+        $key = self::key($url);
+        Cache::forget($key);
+        if (Cache::has($key)) {
+            throw new RuntimeException('Cannot clear delivery.');
+        }
+    }
+
     public static function install(string $url, bool $dryRun, bool $update): array
     {
         self::validate($url);

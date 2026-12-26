@@ -623,3 +623,7 @@ php artisan laramjml:template:import "$DELIVERY_URL"
 Login downloads one ZIP. It validates the manifest and plan, then caches the archive encrypted for up to ten minutes. A successful installation clears the local cache entry. Fetch a fresh link if redemption is interrupted. Use a local ZIP for disconnected installs. The optional runtime must support delivery/5 for loop counters, conditional styling and fallback text. Installed views do not contact Studio at send time.
 
 Add `--json` to `laramjml:login --code-stdin` for a non-interactive CI result. A successful command prints `{"ready":true,"ttl_seconds":600}`. Failure returns exit code 1 and a JSON error code. Neither the URL nor the delivery code appears in the result.
+
+### Local delivery status
+
+Run `php artisan laramjml:delivery "$DELIVERY_URL" --json` to check a cached delivery offline. Exit codes are 0 for ready, 2 for missing or expired, and 1 for invalid data or a cache failure. Add `--forget` to remove only that cached delivery. Installed files are unaffected. Dynamic row values, metrics and HTTPS image sources require a runtime supporting `delivery/6`.

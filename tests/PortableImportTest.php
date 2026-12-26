@@ -141,7 +141,26 @@ class PortableImportTest extends TestCase
         $tester->setInputs([$code]);
         $this->assertSame(0, $tester->execute(['url' => $url, '--code-stdin' => true, '--json' => true]));
         $this->assertSame(['ready' => true, 'ttl_seconds' => 600], json_decode($tester->getDisplay(), true, 8, JSON_THROW_ON_ERROR));
+        $options = ['url' => $url, '--json' => true];
+        $this->artisan('laramjml:delivery', $options)->expectsOutput('{"status":"ready"}')->assertSuccessful();
+        $this->artisan('laramjml:delivery', $options + ['--forget' => true])->expectsOutput('{"status":"cleared"}')->assertSuccessful();
+        $this->artisan('laramjml:delivery', $options)->expectsOutput('{"status":"missing"}')->assertExitCode(2);
         Http::assertSentCount(1);
+    }
+
+    public function test_dynamic_rows_render_offline(): void
+    {
+        if (! ($dir = getenv('PLYWICK_TEST_VECTORS')) || ! is_file($dir.'/travelers.zip')) {
+            $this->markTestSkipped('Generate the Studio dynamic table vectors.');
+        }
+        require_once getenv('PLYWICK_TEST_RUNTIME').'/vendor/autoload.php';
+        Http::preventStrayRequests();
+        $this->artisan('laramjml:template:import', ['archive' => $dir.'/travelers.zip'])->assertSuccessful();
+        $vectors = json_decode(File::get($dir.'/vectors.json'), true, 32, JSON_THROW_ON_ERROR);
+        $html = view('emails.plywick.travelers', ['input' => $vectors['cases'][1]['data']])->render();
+        $this->assertStringContainsString('Mia', $html);
+        $this->assertStringContainsString('<strong>2</strong>', $html);
+        Http::assertNothingSent();
     }
 
     public function test_link_import_renders_visual_logic_offline(): void
