@@ -71,4 +71,4 @@ jobs:
         run: node -p "require('mjml/package.json').version"
 
       - name: Run tests (Pest)
-        run: ./vendor/bin/pest -v
+        run: ./vendor/bin/pest -v --no-coverage
